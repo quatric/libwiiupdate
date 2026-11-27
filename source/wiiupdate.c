@@ -36,7 +36,7 @@ static int net_up(void)
     if (net_gethostip()) return 0;
     for (int attempt = 0; attempt < 3 && !cancelled; attempt++) {
         char ip[16] = "", mask[16] = "", gw[16] = "";
-        if (if_config(ip, mask, gw, true, 20) >= 0) return 0;
+        if (if_config(ip, mask, gw, true) >= 0) return 0;
     }
     return -1;
 }
