@@ -7,7 +7,7 @@ CC      := $(PREFIX)gcc
 AR      := $(PREFIX)ar
 NM      := $(PREFIX)nm
 OBJCOPY := $(PREFIX)objcopy
-LIBOGC  ?= $(DEVKITPRO)/libogc
+LIBOGC  ?= $(DEVKITPRO)/libogc2/wii
 
 MBEDTLS := vendor/mbedtls
 MINIZ   := vendor/miniz
@@ -18,7 +18,7 @@ ARCH    := -DGEKKO -DHW_RVL -mrvl -mcpu=750 -meabi -mhard-float
 CFLAGS  := -O2 -Wall -Wextra $(ARCH) -Iinclude -Iconfig -I$(MBEDTLS)/include -I$(MINIZ) -I$(LIBOGC)/include $(MZFLAGS) \
            -DMBEDTLS_CONFIG_FILE=\"mbedtls_wiiupdate.h\"
 TLSFLAGS := -Os $(ARCH) -Iconfig -I$(MBEDTLS)/include -I$(MBEDTLS)/library -I$(LIBOGC)/include \
-           -DMBEDTLS_CONFIG_FILE=\"mbedtls_wiiupdate.h\"
+           -DMBEDTLS_TEST_SW_INET_PTON -DMBEDTLS_CONFIG_FILE=\"mbedtls_wiiupdate.h\"
 
 SRCS     := $(wildcard source/*.c)
 OBJS     := $(patsubst source/%.c,build/%.o,$(SRCS))
