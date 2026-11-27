@@ -7,7 +7,7 @@ CC      := $(PREFIX)gcc
 AR      := $(PREFIX)ar
 NM      := $(PREFIX)nm
 OBJCOPY := $(PREFIX)objcopy
-LIBOGC  ?= $(DEVKITPRO)/libogc
+LIBOGC  ?= $(DEVKITPRO)/libogc2/wii
 
 MBEDTLS := vendor/mbedtls
 MINIZ   := vendor/miniz

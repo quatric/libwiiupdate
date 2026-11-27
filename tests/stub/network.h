@@ -7,7 +7,7 @@
 #include <stdbool.h>
 struct pollsd { int socket; short events, revents; };
 static inline u32 net_gethostip(void) { return 1; }
-static inline int if_config(char *a, char *b, char *c, bool d, int e) { (void)a; (void)b; (void)c; (void)d; (void)e; return 0; }
+static inline int if_config(char *a, char *b, char *c, bool d) { (void)a; (void)b; (void)c; (void)d; return 0; }
 static inline struct hostent *net_gethostbyname(const char *h) { return gethostbyname(h); }
 static inline int net_socket(int d, int t, int p) { (void)p; return socket(d, t, 0); }
 static inline int net_connect(int s, struct sockaddr *a, socklen_t l) { return connect(s, a, l); }
