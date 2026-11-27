@@ -169,6 +169,18 @@ int WIIUPDATE_CompareVersions(const char *a, const char *b);
 wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, const char *current_version,
                                        u32 (*buttons_down)(void));
 
+/* A plain HTTPS GET for the app's own downloads (another project's latest release, say), following
+ * redirects, with the library's certificates. Blocking: call it from the app's thread, and not while a
+ * check or install runs (WIIUPDATE_Wait first). The network must be up. The body goes to the file `path`
+ * when it is set (deleted again on failure), else to *data: malloc'd, NUL-terminated, at most `max`
+ * bytes (free it), its length in *len (may be NULL). progress (may be NULL) gets the bytes so far and the total (-1 when unknown); a
+ * nonzero return stops the transfer. Returns 0 when the whole body of a 200 reply arrived. */
+int WIIUPDATE_Get(const char *url, const char *accept, const char *path, char **data, size_t *len, size_t max,
+                  int (*progress)(void *ctx, long long done, long long total), void *ctx);
+
+/* SHA-256 of a buffer, to check a download against a release's SHA256SUMS. */
+void WIIUPDATE_Sha256(const void *data, size_t len, unsigned char out[32]);
+
 #ifdef __cplusplus
 }
 #endif

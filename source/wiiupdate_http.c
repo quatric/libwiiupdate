@@ -14,6 +14,7 @@
 #include <network.h>
 #include <poll.h>
 #include <unistd.h>
+#include "mbedtls/sha256.h"
 #include <ogc/lwp_watchdog.h>
 #include <mbedtls/ssl.h>
 #include <mbedtls/entropy.h>
@@ -462,4 +463,9 @@ int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *bo
 {
     if (!url || !reply || (body_len && !body)) return -1;
     return wiiupdate_http_post(url, content_type, body, body_len, user_agent, reply, reply_len, max_reply, cancel);
+}
+
+void WIIUPDATE_Sha256(const void *data, size_t len, unsigned char out[32])
+{
+    mbedtls_sha256((const unsigned char *)data, len, out, 0);
 }

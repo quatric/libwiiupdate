@@ -315,3 +315,54 @@ const char *WIIUPDATE_Latest(void) { return latest; }
 const char *WIIUPDATE_Current(void) { return current; }
 const char *WIIUPDATE_Url(void) { return url; }
 const char *WIIUPDATE_Message(void) { return message; }
+
+/* ── Plain downloads for the app ─────────────────────────────────────────── */
+
+typedef struct {
+    FILE *f;
+    char *data;
+    size_t len, max;
+    long long total;
+    int (*progress)(void *, long long, long long);
+    void *ctx;
+    volatile int stop;
+} get_t;
+
+static int get_sink(void *ctx, const unsigned char *data, size_t len)
+{
+    get_t *g = ctx;
+    if (g->f) {
+        if (fwrite(data, 1, len, g->f) != len) return -1;
+    } else {
+        if (g->len + len > g->max) return -1;   /* bigger than the caller allowed */
+        memcpy(g->data + g->len, data, len);
+    }
+    g->len += len;
+    if (g->progress && g->progress(g->ctx, (long long)g->len, g->total)) g->stop = 1;
+    return g->stop ? -1 : 0;
+}
+
+static void get_length(void *ctx, long long len) { ((get_t *)ctx)->total = len; }
+
+int WIIUPDATE_Get(const char *src, const char *accept, const char *path, char **data, size_t *len, size_t max,
+                  int (*prog)(void *, long long, long long), void *ctx)
+{
+    get_t g = { NULL, NULL, 0, max, -1, prog, ctx, 0 };
+    if (path) {
+        if (!(g.f = fopen(path, "wb"))) return -1;
+    } else {
+        if (!data || !(g.data = malloc(max + 1))) return -1;
+    }
+    int r = wiiupdate_http_get(src, accept ? accept : "*/*", get_sink, get_length, &g, &g.stop);
+    if (g.f) {
+        if (fclose(g.f) != 0) r = -1;
+        if (r != 0) remove(path);
+    } else if (r == 0) {
+        g.data[g.len] = 0;
+        *data = g.data;
+        if (len) *len = g.len;
+    } else {
+        free(g.data);
+    }
+    return r == 0 ? 0 : -1;
+}

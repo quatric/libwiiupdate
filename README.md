@@ -156,6 +156,12 @@ name contains that word (case-insensitive).
   one HTTPS POST with the library's TLS, for an app's own web API (no second mbedTLS).
   Returns the HTTP status (the reply body comes back whatever it is; `free()` it) or -1.
   Each request has its own TLS state, so it can run while an update check does.
+* `WIIUPDATE_Get(url, accept, path, &data, &len, max, progress, ctx)`: a plain HTTPS GET
+  (redirects followed) for the app's own downloads, such as another project's
+  latest release: to a file, or into memory. Blocking; call it after
+  `WIIUPDATE_Wait`, with the network up.
+* `WIIUPDATE_Sha256(data, len, out)`: to check such a download against a
+  release's `SHA256SUMS`.
 
 ### Using it from an app
 
