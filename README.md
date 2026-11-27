@@ -1,7 +1,7 @@
 # libwiiupdate
 
 Checks GitHub for a newer release of a Wii homebrew app and can install it in
-place, built on libogc.
+place, built on libogc2.
 
 - Runs on its own thread: brings the network up, asks the GitHub releases API
   over HTTPS and compares the newest release tag with the running version
@@ -19,7 +19,7 @@ place, built on libogc.
 
 ## Build
 
-Requires devkitPro with devkitPPC and libogc.
+Requires devkitPro with devkitPPC and libogc2.
 
 ```sh
 export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC

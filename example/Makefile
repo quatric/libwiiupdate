@@ -1,8 +1,8 @@
 # Builds example.dol against the library in the parent folder.
-include $(DEVKITPPC)/wii_rules
+include $(DEVKITPRO)/libogc2/wii_rules
 
-LIBOGC_INC := $(DEVKITPRO)/libogc/include
-LIBOGC_LIB := $(DEVKITPRO)/libogc/lib/wii
+LIBOGC_INC := $(DEVKITPRO)/libogc2/wii/include
+LIBOGC_LIB := $(DEVKITPRO)/libogc2/wii/lib
 CFLAGS  := -O2 -Wall $(MACHDEP) -I../include -I$(LIBOGC_INC) $(if $(AUTO),-DEXAMPLE_AUTO)
 LDFLAGS := $(MACHDEP) -L../lib -L$(LIBOGC_LIB)
 LIBS    := -lwiiupdate -lfat -lwiiuse -lbte -logc -lm
