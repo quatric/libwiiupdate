@@ -218,3 +218,11 @@ python3 scripts/gen_certs.py cacert.pem > source/wiiupdate_certs.h
 AGPL-3.0, see `LICENSE`. mbedTLS in `vendor/mbedtls` is Apache-2.0 (or
 GPL-2.0-or-later), see `vendor/mbedtls/LICENSE`. miniz in `vendor/miniz` is
 MIT, see `vendor/miniz/LICENSE`.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
