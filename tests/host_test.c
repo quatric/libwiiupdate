@@ -119,6 +119,17 @@ int main(int argc, char **argv)
     stat("build/sd/apps/Renamed/boot.dol", &after);
     CHECK(before.st_mtime == after.st_mtime);   /* identical: not rewritten */
 
+    /* The Homebrew Channel / wiiload layout: one folder with boot.dol in it. */
+    mz_zip_writer_init_file(&zw, zip, 0);
+    mz_zip_writer_add_mem(&zw, "MyApp/boot.dol", "dol v3", 6, MZ_DEFAULT_COMPRESSION);
+    mz_zip_writer_add_mem(&zw, "MyApp/meta.xml", "meta", 4, MZ_DEFAULT_COMPRESSION);
+    mz_zip_writer_finalize_archive(&zw);
+    mz_zip_writer_end(&zw);
+    CHECK(wiiupdate_zip_app_name(zip, name, sizeof name) == 0 && !strcmp(name, "MyApp"));
+    CHECK(wiiupdate_extract(zip, "build/sd/apps/Flat", NULL, NULL, NULL, err, sizeof err) == 0);
+    CHECK(stat("build/sd/apps/Flat/boot.dol", &st) == 0);
+    CHECK(stat("build/sd/apps/Flat/MyApp", &st) != 0);
+
     if (argc > 1) {
         FILE *f = fopen(argv[1], "rb");
         static char buf[1 << 20];
