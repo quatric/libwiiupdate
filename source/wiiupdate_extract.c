@@ -42,6 +42,27 @@ static void zip_prefix(mz_zip_archive *zip, char *prefix, size_t len)
             return;
         }
     }
+    /* No apps/ folder: the Homebrew Channel / wiiload layout, one folder
+     * holding boot.dol ("<Name>/boot.dol"), whose entries all share it. */
+    char top[PATH_LEN];
+    top[0] = 0;
+    for (mz_uint i = 0; i < count; i++) {
+        char name[PATH_LEN];
+        mz_zip_reader_get_filename(zip, i, name, sizeof name);
+        const char *slash = strchr(name, '/');
+        if (!slash || slash == name) return;
+        size_t n = (size_t)(slash - name) + 1;
+        if (!top[0]) {
+            if (n >= len) return;
+            memcpy(top, name, n);
+            top[n] = 0;
+        } else if (strncmp(name, top, n) || strlen(top) != n) {
+            return;
+        }
+    }
+    char dol[PATH_LEN];
+    snprintf(dol, sizeof dol, "%sboot.dol", top);
+    if (top[0] && mz_zip_reader_locate_file(zip, dol, NULL, 0) >= 0) strcpy(prefix, top);
 }
 
 int wiiupdate_zip_app_name(const char *zip_path, char *out, size_t out_len)
@@ -55,6 +76,13 @@ int wiiupdate_zip_app_name(const char *zip_path, char *out, size_t out_len)
     mz_zip_reader_end(&zip);
     size_t name_len;
     size_t n = apps_prefix(prefix, &name_len);
+    if (!n && prefix[0]) { /* "<Name>/" */
+        name_len = strlen(prefix) - 1;
+        if (name_len >= out_len) return -1;
+        memcpy(out, prefix, name_len);
+        out[name_len] = 0;
+        return 0;
+    }
     if (!n || name_len >= out_len) return -1;
     memcpy(out, prefix + n - 1 - name_len, name_len);
     out[name_len] = 0;
