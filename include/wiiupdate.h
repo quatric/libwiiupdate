@@ -178,6 +178,11 @@ wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, cons
 int WIIUPDATE_Get(const char *url, const char *accept, const char *path, char **data, size_t *len, size_t max,
                   int (*progress)(void *ctx, long long done, long long total), void *ctx);
 
+/* The User-Agent the library's GET requests send (the update check's and WIIUPDATE_Get's), e.g.
+ * "MyApp/1.2 ( https://github.com/me/MyApp )": some services, MusicBrainz among them, ask for the
+ * app's name and a contact. NULL or "" goes back to "libwiiupdate/1.1". Set it before the check starts. */
+void WIIUPDATE_SetUserAgent(const char *user_agent);
+
 /* SHA-256 of a buffer, to check a download against a release's SHA256SUMS. */
 void WIIUPDATE_Sha256(const void *data, size_t len, unsigned char out[32]);
 
