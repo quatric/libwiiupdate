@@ -24,6 +24,13 @@
 #include "wiiupdate_internal.h"
 #include "wiiupdate_certs.h"
 
+static char user_agent[128] = "libwiiupdate/1.1";
+
+void WIIUPDATE_SetUserAgent(const char *ua)
+{
+    snprintf(user_agent, sizeof user_agent, "%s", ua && *ua ? ua : "libwiiupdate/1.1");
+}
+
 #define TIMEOUT_MS     15000
 #define MAX_REDIRECTS  5
 #define URL_MAX        2048
@@ -283,11 +290,11 @@ int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink
         int req = snprintf(line, URL_MAX,
                            "GET %s HTTP/1.1\r\n"
                            "Host: %s\r\n"
-                           "User-Agent: libwiiupdate/1.1\r\n"
+                           "User-Agent: %s\r\n"
                            "Accept: %s\r\n"
                            "Accept-Encoding: identity\r\n"
                            "Connection: close\r\n\r\n",
-                           path, host, accept ? accept : "*/*");
+                           path, host, user_agent, accept ? accept : "*/*");
         int status = 0, chunked = 0;
         long long length = -1;
         location[0] = 0;

@@ -160,6 +160,9 @@ name contains that word (case-insensitive).
   (redirects followed) for the app's own downloads, such as another project's
   latest release: to a file, or into memory. Blocking; call it after
   `WIIUPDATE_Wait`, with the network up.
+* `WIIUPDATE_SetUserAgent(ua)`: the User-Agent for the check's and `WIIUPDATE_Get`'s
+  requests, such as `"MyApp/1.2 ( https://github.com/me/MyApp )"`, for services that ask
+  for one (MusicBrainz does). The default is `libwiiupdate/1.1`.
 * `WIIUPDATE_Sha256(data, len, out)`: to check such a download against a
   release's `SHA256SUMS`.
 
