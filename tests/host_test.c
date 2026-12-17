@@ -8,7 +8,13 @@
 #include "wiiupdate_internal.h"
 
 static int failures;
-#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                                                       \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                                         \
+            failures++;                                                                                                \
+        }                                                                                                              \
+    } while (0)
 
 int main(int argc, char **argv)
 {
@@ -19,20 +25,22 @@ int main(int argc, char **argv)
     CHECK(WIIUPDATE_CompareVersions("v2.0-beta", "2.0") == 0);
 
     char tag[48];
-    const char *json = "[{\"tag_name\":\"latest\",\"prerelease\":false},"
-                       "{\"tag_name\":\"v1.1.0\",\"draft\":false,\"prerelease\":false,\"body\":\"x \\\"tag_name\\\": \\\"v9\\\"\"},"
-                       "{\"tag_name\":\"v2.0.0\",\"prerelease\":true},"
-                       "{\"tag_name\":\"v1.0.0\",\"prerelease\":false}]";
+    const char *json =
+        "[{\"tag_name\":\"latest\",\"prerelease\":false},"
+        "{\"tag_name\":\"v1.1.0\",\"draft\":false,\"prerelease\":false,\"body\":\"x \\\"tag_name\\\": \\\"v9\\\"\"},"
+        "{\"tag_name\":\"v2.0.0\",\"prerelease\":true},"
+        "{\"tag_name\":\"v1.0.0\",\"prerelease\":false}]";
     CHECK(wiiupdate_newest_tag(json, tag, sizeof tag) == 0);
     CHECK(!strcmp(tag, "v1.1.0"));
     CHECK(wiiupdate_newest_tag("[]", tag, sizeof tag) < 0);
 
     char asset[256];
-    const char *rel = "[{\"tag_name\":\"v1.1\",\"assets\":[{\"browser_download_url\":\"https://x/a.tar.gz\"},"
-                      "{\"browser_download_url\":\"https://x/src.zip\"},{\"browser_download_url\":\"https://x/app-hbc.zip\"}],"
-                      "\"body\":\"\\\"browser_download_url\\\":\\\"https://evil/x.zip\\\"\"},"
-                      "{\"tag_name\":\"v1.0\",\"assets\":[{\"browser_download_url\":\"https://x/old.dol\"}]},"
-                      "{\"tag_name\":\"v0.9\",\"assets\":[{\"browser_download_url\":\"https://x/n.tar.gz\"}]}]";
+    const char *rel =
+        "[{\"tag_name\":\"v1.1\",\"assets\":[{\"browser_download_url\":\"https://x/a.tar.gz\"},"
+        "{\"browser_download_url\":\"https://x/src.zip\"},{\"browser_download_url\":\"https://x/app-hbc.zip\"}],"
+        "\"body\":\"\\\"browser_download_url\\\":\\\"https://evil/x.zip\\\"\"},"
+        "{\"tag_name\":\"v1.0\",\"assets\":[{\"browser_download_url\":\"https://x/old.dol\"}]},"
+        "{\"tag_name\":\"v0.9\",\"assets\":[{\"browser_download_url\":\"https://x/n.tar.gz\"}]}]";
     CHECK(wiiupdate_release_asset(rel, "v1.1", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/app-hbc.zip"));
     CHECK(wiiupdate_release_asset(rel, "v1.0", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/old.dol"));
     CHECK(wiiupdate_release_asset(rel, "v0.9", asset, sizeof asset) < 0);
@@ -48,7 +56,8 @@ int main(int argc, char **argv)
                        "{\"browser_download_url\":\"https://x/App.dol\"}]},"
                        "{\"tag_name\":\"v1.8\",\"assets\":["
                        "{\"browser_download_url\":\"https://x/AppWiiU-1.8-wiiu.zip\"}]}]";
-    CHECK(wiiupdate_release_asset(both, "v2.0", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/AppWii-2.0-hbc.zip"));
+    CHECK(wiiupdate_release_asset(both, "v2.0", asset, sizeof asset) == 0 &&
+          !strcmp(asset, "https://x/AppWii-2.0-hbc.zip"));
     CHECK(wiiupdate_release_asset(both, "v1.9", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/App.dol"));
     CHECK(wiiupdate_release_asset(both, "v1.8", asset, sizeof asset) < 0);
 
@@ -58,9 +67,11 @@ int main(int argc, char **argv)
                        "{\"browser_download_url\":\"https://x/SheepShaverWii-3.0-hbc.zip\"},"
                        "{\"browser_download_url\":\"https://x/SheepShaverWiiU-3.0-wiiu.zip\"}]}]";
     wiiupdate_asset_name = "sheepshaver";
-    CHECK(wiiupdate_release_asset(apps, "v3.0", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/SheepShaverWii-3.0-hbc.zip"));
+    CHECK(wiiupdate_release_asset(apps, "v3.0", asset, sizeof asset) == 0 &&
+          !strcmp(asset, "https://x/SheepShaverWii-3.0-hbc.zip"));
     wiiupdate_asset_name = "BasiliskII";
-    CHECK(wiiupdate_release_asset(apps, "v3.0", asset, sizeof asset) == 0 && !strcmp(asset, "https://x/BasiliskIIWii-3.0-hbc.zip"));
+    CHECK(wiiupdate_release_asset(apps, "v3.0", asset, sizeof asset) == 0 &&
+          !strcmp(asset, "https://x/BasiliskIIWii-3.0-hbc.zip"));
     wiiupdate_asset_name = "Other";
     CHECK(wiiupdate_release_asset(apps, "v3.0", asset, sizeof asset) < 0);
     wiiupdate_asset_name = NULL;
@@ -83,7 +94,10 @@ int main(int argc, char **argv)
     CHECK(wiiupdate_extract(zip, "build/sd/apps/Renamed", NULL, NULL, NULL, err, sizeof err) == 0);
     FILE *f = fopen("build/sd/apps/Renamed/boot.dol", "rb");
     char got[16] = "";
-    if (f) { fread(got, 1, sizeof got - 1, f); fclose(f); }
+    if (f) {
+        fread(got, 1, sizeof got - 1, f);
+        fclose(f);
+    }
     CHECK(!strcmp(got, "new dol"));
     struct stat st;
     CHECK(stat("build/sd/apps/Renamed/data/level1.bin", &st) == 0);
@@ -95,7 +109,7 @@ int main(int argc, char **argv)
 
     /* With an update list: listed files are replaced, existing assets are kept,
      * missing assets are added, and an unchanged install is a no-op. */
-    static const char *const only[] = { "boot.dol", "meta.xml", NULL };
+    static const char *const only[] = {"boot.dol", "meta.xml", NULL};
     mz_zip_writer_init_file(&zw, zip, 0);
     mz_zip_writer_add_mem(&zw, "apps/MyApp/boot.dol", "dol v2", 6, MZ_DEFAULT_COMPRESSION);
     mz_zip_writer_add_mem(&zw, "apps/MyApp/data/level1.bin", "level v2", 8, MZ_DEFAULT_COMPRESSION);
@@ -105,11 +119,17 @@ int main(int argc, char **argv)
     CHECK(wiiupdate_extract(zip, "build/sd/apps/Renamed", only, NULL, NULL, err, sizeof err) == 0);
     f = fopen("build/sd/apps/Renamed/boot.dol", "rb");
     memset(got, 0, sizeof got);
-    if (f) { fread(got, 1, sizeof got - 1, f); fclose(f); }
+    if (f) {
+        fread(got, 1, sizeof got - 1, f);
+        fclose(f);
+    }
     CHECK(!strcmp(got, "dol v2"));
     f = fopen("build/sd/apps/Renamed/data/level1.bin", "rb");
     memset(got, 0, sizeof got);
-    if (f) { fread(got, 1, sizeof got - 1, f); fclose(f); }
+    if (f) {
+        fread(got, 1, sizeof got - 1, f);
+        fclose(f);
+    }
     CHECK(!strcmp(got, "level"));
     CHECK(stat("build/sd/apps/Renamed/data/level2.bin", &st) == 0);
     struct stat before, after;
@@ -117,7 +137,7 @@ int main(int argc, char **argv)
     system("sleep 1");
     CHECK(wiiupdate_extract(zip, "build/sd/apps/Renamed", only, NULL, NULL, err, sizeof err) == 0);
     stat("build/sd/apps/Renamed/boot.dol", &after);
-    CHECK(before.st_mtime == after.st_mtime);   /* identical: not rewritten */
+    CHECK(before.st_mtime == after.st_mtime); /* identical: not rewritten */
 
     /* The Homebrew Channel / wiiload layout: one folder with boot.dol in it. */
     mz_zip_writer_init_file(&zw, zip, 0);

@@ -42,7 +42,8 @@ int main(int argc, char **argv)
 #ifdef EXAMPLE_AUTO
         printf("\nInstalled to %s\n", WIIUPDATE_InstallDir());
         DIR *d = opendir("sd:/apps");
-        for (struct dirent *e; d && (e = readdir(d));) printf(" %s", e->d_name);
+        for (struct dirent *e; d && (e = readdir(d));)
+            printf(" %s", e->d_name);
         if (d) closedir(d);
         printf("\n");
 #else

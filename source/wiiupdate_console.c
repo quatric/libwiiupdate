@@ -4,8 +4,8 @@
 #include <ogc/lwp_watchdog.h>
 #include "wiiupdate.h"
 
-#define CHECK_LIMIT_MS  20000
-#define NOTICE_MS       20000
+#define CHECK_LIMIT_MS 20000
+#define NOTICE_MS      20000
 
 /* Wii Remotes (and their extensions) plus GameCube pads, folded onto WPAD bits. */
 static u32 default_buttons(void)
@@ -31,7 +31,8 @@ static int elapsed_ms(u64 since)
 
 static void wait_for_a(u32 (*buttons_down)(void))
 {
-    while (!(buttons_down() & WPAD_BUTTON_A)) VIDEO_WaitVSync();
+    while (!(buttons_down() & WPAD_BUTTON_A))
+        VIDEO_WaitVSync();
 }
 
 /* Download and unpack with a progress line; B cancels while downloading. */
@@ -47,8 +48,8 @@ static wiiupdate_state install_console(u32 (*buttons_down)(void))
         VIDEO_WaitVSync();
         int pct = WIIUPDATE_Progress(), bar = pct / 4;
         if (pct != shown) {
-            printf("\r  %s [%.*s%*s] %3d%%", ist == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing ",
-                   bar, "#########################", 25 - bar, "", pct);
+            printf("\r  %s [%.*s%*s] %3d%%", ist == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing ", bar,
+                   "#########################", 25 - bar, "", pct);
             fflush(stdout);
             shown = pct;
         }
@@ -95,8 +96,10 @@ wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, cons
         WIIUPDATE_TakeNotice();
         int can = WIIUPDATE_CanInstall();
         printf("\n\n  %s\n", WIIUPDATE_Message());
-        if (can) printf("\n  A: Update now    B: Later\n\n");
-        else printf("  Download it from %s\n\n  Press A to continue.\n\n", WIIUPDATE_Url());
+        if (can)
+            printf("\n  A: Update now    B: Later\n\n");
+        else
+            printf("  Download it from %s\n\n  Press A to continue.\n\n", WIIUPDATE_Url());
         u32 pressed = 0;
         start = gettime();
         while (elapsed_ms(start) < NOTICE_MS) {

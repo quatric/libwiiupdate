@@ -14,8 +14,10 @@ int WIIUPDATE_Popup(u32 down, wiiupdate_popup *p)
     int result = WIIUPDATE_POPUP_OPEN;
     switch (WIIUPDATE_InstallState()) {
     case WIIUPDATE_INSTALL_IDLE:
-        if (a && WIIUPDATE_CanInstall()) WIIUPDATE_Install();
-        else if (a || b) open = 0;
+        if (a && WIIUPDATE_CanInstall())
+            WIIUPDATE_Install();
+        else if (a || b)
+            open = 0;
         break;
     case WIIUPDATE_INSTALL_DOWNLOADING:
     case WIIUPDATE_INSTALL_EXTRACTING:

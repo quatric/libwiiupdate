@@ -34,22 +34,22 @@ extern "C" {
 #endif
 
 typedef enum {
-    WIIUPDATE_IDLE = 0,     /* WIIUPDATE_Start not called yet */
-    WIIUPDATE_CHECKING,     /* thread running */
-    WIIUPDATE_UP_TO_DATE,   /* no release newer than the running version */
-    WIIUPDATE_AVAILABLE,    /* WIIUPDATE_Latest() is newer */
-    WIIUPDATE_FAILED,       /* no network, TLS or HTTP error, bad reply */
-    WIIUPDATE_CANCELLED,    /* WIIUPDATE_Cancel was called */
-    WIIUPDATE_UPDATED,      /* only from WIIUPDATE_CheckConsole: the update was
-                               installed; exit to the loader */
+    WIIUPDATE_IDLE = 0,   /* WIIUPDATE_Start not called yet */
+    WIIUPDATE_CHECKING,   /* thread running */
+    WIIUPDATE_UP_TO_DATE, /* no release newer than the running version */
+    WIIUPDATE_AVAILABLE,  /* WIIUPDATE_Latest() is newer */
+    WIIUPDATE_FAILED,     /* no network, TLS or HTTP error, bad reply */
+    WIIUPDATE_CANCELLED,  /* WIIUPDATE_Cancel was called */
+    WIIUPDATE_UPDATED,    /* only from WIIUPDATE_CheckConsole: the update was
+                             installed; exit to the loader */
 } wiiupdate_state;
 
 typedef enum {
     WIIUPDATE_INSTALL_IDLE = 0,
     WIIUPDATE_INSTALL_DOWNLOADING,
     WIIUPDATE_INSTALL_EXTRACTING,
-    WIIUPDATE_INSTALL_DONE,     /* new files are in place */
-    WIIUPDATE_INSTALL_FAILED,   /* see WIIUPDATE_InstallError(); the old copy is untouched */
+    WIIUPDATE_INSTALL_DONE,   /* new files are in place */
+    WIIUPDATE_INSTALL_FAILED, /* see WIIUPDATE_InstallError(); the old copy is untouched */
 } wiiupdate_install_state;
 
 /* Start a background check of github.com/<owner>/<repo>/releases against
@@ -131,11 +131,11 @@ const char *WIIUPDATE_InstallDir(void);
  * the app the way it normally exits to the loader. */
 enum { WIIUPDATE_POPUP_CLOSED = 0, WIIUPDATE_POPUP_OPEN, WIIUPDATE_POPUP_EXIT };
 typedef struct {
-    const char *title;   /* "Update available", "Updating...", "Updated", "Update failed" */
-    char text[160];      /* e.g. "Version v1.3.0 is available (you have v1.2.0)." */
-    const char *detail;  /* a second line (the releases URL) or "" */
-    const char *hint;    /* buttons, e.g. "A: Update now    B: Later", or "" */
-    int progress;        /* 0-100 while updating (draw a bar), else -1 */
+    const char *title;  /* "Update available", "Updating...", "Updated", "Update failed" */
+    char text[160];     /* e.g. "Version v1.3.0 is available (you have v1.2.0)." */
+    const char *detail; /* a second line (the releases URL) or "" */
+    const char *hint;   /* buttons, e.g. "A: Update now    B: Later", or "" */
+    int progress;       /* 0-100 while updating (draw a bar), else -1 */
 } wiiupdate_popup;
 int WIIUPDATE_Popup(u32 buttons_down, wiiupdate_popup *popup);
 
@@ -151,8 +151,7 @@ int WIIUPDATE_Popup(u32 buttons_down, wiiupdate_popup *popup);
  * Servers are checked against the bundled roots (Let's Encrypt / ISRG,
  * DigiCert, Sectigo / USERTrust). */
 int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *body, size_t body_len,
-                       const char *user_agent, char **reply, size_t *reply_len, size_t max_reply,
-                       volatile int *cancel);
+                       const char *user_agent, char **reply, size_t *reply_len, size_t max_reply, volatile int *cancel);
 
 /* Compare two version strings numerically ("v1.10" > "1.9.2"). Leading text
  * before the first digit is skipped. Returns <0, 0 or >0. */
@@ -173,8 +172,8 @@ wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, cons
  * redirects, with the library's certificates. Blocking: call it from the app's thread, and not while a
  * check or install runs (WIIUPDATE_Wait first). The network must be up. The body goes to the file `path`
  * when it is set (deleted again on failure), else to *data: malloc'd, NUL-terminated, at most `max`
- * bytes (free it), its length in *len (may be NULL). progress (may be NULL) gets the bytes so far and the total (-1 when unknown); a
- * nonzero return stops the transfer. Returns 0 when the whole body of a 200 reply arrived. */
+ * bytes (free it), its length in *len (may be NULL). progress (may be NULL) gets the bytes so far and the total (-1
+ * when unknown); a nonzero return stops the transfer. Returns 0 when the whole body of a 200 reply arrived. */
 int WIIUPDATE_Get(const char *url, const char *accept, const char *path, char **data, size_t *len, size_t max,
                   int (*progress)(void *ctx, long long done, long long total), void *ctx);
 

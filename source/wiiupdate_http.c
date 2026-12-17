@@ -31,9 +31,9 @@ void WIIUPDATE_SetUserAgent(const char *ua)
     snprintf(user_agent, sizeof user_agent, "%s", ua && *ua ? ua : "libwiiupdate/1.1");
 }
 
-#define TIMEOUT_MS     15000
-#define MAX_REDIRECTS  5
-#define URL_MAX        2048
+#define TIMEOUT_MS    15000
+#define MAX_REDIRECTS 5
+#define URL_MAX       2048
 
 mbedtls_ms_time_t mbedtls_ms_time(void)
 {
@@ -50,7 +50,8 @@ static int wii_entropy(void *data, unsigned char *out, size_t len, size_t *olen)
         u32 acc = 0;
         for (int k = 0; k < 16; k++) {
             u64 t0 = gettime();
-            for (int n = 0; n < (int)(t0 & 31) + 8; n++) scratch[(t0 + n * 37) & 255] += (u32)t0 ^ n;
+            for (int n = 0; n < (int)(t0 & 31) + 8; n++)
+                scratch[(t0 + n * 37) & 255] += (u32)t0 ^ n;
             u64 t1 = gettime();
             acc = (acc << 3 | acc >> 29) ^ (u32)(t1 - t0) ^ (u32)t1;
         }
@@ -84,7 +85,7 @@ static int wait_fd(conn_t *c, int events)
     /* Poll in short slices so a cancel is noticed quickly. */
     for (int waited = 0; waited < TIMEOUT_MS; waited += 250) {
         if (*c->cancel) return -1;
-        struct pollsd p = { .socket = c->fd, .events = events, .revents = 0 };
+        struct pollsd p = {.socket = c->fd, .events = events, .revents = 0};
         int ret = net_poll(&p, 1, 250);
         if (ret < 0) return -1;
         if (ret > 0) return 0;
@@ -264,8 +265,8 @@ static int split_url(const char *url, char *host, size_t host_len, const char **
     return 0;
 }
 
-int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink sink, void (*on_length)(void *, long long),
-                       void *ctx, volatile int *cancel)
+int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink sink,
+                       void (*on_length)(void *, long long), void *ctx, volatile int *cancel)
 {
     char *url = malloc(URL_MAX), *line = malloc(URL_MAX), *location = malloc(URL_MAX);
     conn_t *c = malloc(sizeof *c);
@@ -306,13 +307,19 @@ int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink
         int bad = 0;
         for (;;) {
             int n = conn_line(c, line, URL_MAX);
-            if (n < 0) { bad = 1; break; }
+            if (n < 0) {
+                bad = 1;
+                break;
+            }
             if (n == 0) break;
-            if (!strncasecmp(line, "content-length:", 15)) length = strtoll(line + 15, NULL, 10);
-            else if (!strncasecmp(line, "transfer-encoding:", 18) && strcasestr(line + 18, "chunked")) chunked = 1;
+            if (!strncasecmp(line, "content-length:", 15))
+                length = strtoll(line + 15, NULL, 10);
+            else if (!strncasecmp(line, "transfer-encoding:", 18) && strcasestr(line + 18, "chunked"))
+                chunked = 1;
             else if (!strncasecmp(line, "location:", 9)) {
                 const char *v = line + 9;
-                while (*v == ' ') v++;
+                while (*v == ' ')
+                    v++;
                 snprintf(location, URL_MAX, "%s", v);
             }
         }
@@ -340,10 +347,16 @@ int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink
             if (on_length) on_length(ctx, -1);
             result = 0;
             for (;;) {
-                if (conn_line(c, line, URL_MAX) < 0) { result = -1; break; }
+                if (conn_line(c, line, URL_MAX) < 0) {
+                    result = -1;
+                    break;
+                }
                 long long size = strtoll(line, NULL, 16);
                 if (size <= 0) break;
-                if (conn_body(c, size, sink, ctx) < 0 || conn_line(c, line, URL_MAX) < 0) { result = -1; break; }
+                if (conn_body(c, size, sink, ctx) < 0 || conn_line(c, line, URL_MAX) < 0) {
+                    result = -1;
+                    break;
+                }
             }
         } else {
             if (on_length) on_length(ctx, length);
@@ -376,7 +389,8 @@ static int reply_sink(void *ctx, const unsigned char *data, size_t len)
     if (r->len + len > r->max) return -1;
     if (r->len + len + 1 > r->cap) {
         size_t cap = r->cap ? r->cap : 4096;
-        while (cap < r->len + len + 1) cap *= 2;
+        while (cap < r->len + len + 1)
+            cap *= 2;
         char *n = realloc(r->data, cap);
         if (!n) return -1;
         r->data = n;
@@ -389,8 +403,7 @@ static int reply_sink(void *ctx, const unsigned char *data, size_t len)
 }
 
 int wiiupdate_http_post(const char *url, const char *content_type, const void *body, size_t body_len,
-                        const char *user_agent, char **reply, size_t *reply_len, size_t max_reply,
-                        volatile int *cancel)
+                        const char *user_agent, char **reply, size_t *reply_len, size_t max_reply, volatile int *cancel)
 {
     static volatile int never;
     if (!cancel) cancel = &never;
@@ -403,7 +416,7 @@ int wiiupdate_http_post(const char *url, const char *content_type, const void *b
     char *line = malloc(URL_MAX);
     conn_t *c = malloc(sizeof *c);
     tls_t *t = malloc(sizeof *t);
-    reply_t r = { NULL, 0, 0, max_reply ? max_reply : 1u << 20 };
+    reply_t r = {NULL, 0, 0, max_reply ? max_reply : 1u << 20};
     int status = -1, tls_ready = 0, opened = 0;
     if (!line || !c || !t) goto out;
     tls_ready = 1;
@@ -433,8 +446,10 @@ int wiiupdate_http_post(const char *url, const char *content_type, const void *b
         int n = conn_line(c, line, URL_MAX);
         if (n < 0) goto out;
         if (n == 0) break;
-        if (!strncasecmp(line, "content-length:", 15)) length = strtoll(line + 15, NULL, 10);
-        else if (!strncasecmp(line, "transfer-encoding:", 18) && strcasestr(line + 18, "chunked")) chunked = 1;
+        if (!strncasecmp(line, "content-length:", 15))
+            length = strtoll(line + 15, NULL, 10);
+        else if (!strncasecmp(line, "transfer-encoding:", 18) && strcasestr(line + 18, "chunked"))
+            chunked = 1;
     }
     if (chunked) {
         for (;;) {
@@ -446,7 +461,7 @@ int wiiupdate_http_post(const char *url, const char *content_type, const void *b
     } else if (conn_body(c, length, reply_sink, &r) < 0) {
         goto out;
     }
-    if (!r.data && reply_sink(&r, (const unsigned char *)"", 0) < 0) goto out;     /* an empty, terminated reply */
+    if (!r.data && reply_sink(&r, (const unsigned char *)"", 0) < 0) goto out; /* an empty, terminated reply */
     status = st;
 
 out:
@@ -465,8 +480,7 @@ out:
 }
 
 int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *body, size_t body_len,
-                       const char *user_agent, char **reply, size_t *reply_len, size_t max_reply,
-                       volatile int *cancel)
+                       const char *user_agent, char **reply, size_t *reply_len, size_t max_reply, volatile int *cancel)
 {
     if (!url || !reply || (body_len && !body)) return -1;
     return wiiupdate_http_post(url, content_type, body, body_len, user_agent, reply, reply_len, max_reply, cancel);
