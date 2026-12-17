@@ -96,7 +96,8 @@ static int safe_relative(const char *rel)
         size_t n = strcspn(p, "/");
         if ((n == 2 && !strncmp(p, "..", 2)) || (n == 1 && p[0] == '.')) return 0;
         p += n;
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
     }
     return 1;
 }
@@ -129,7 +130,8 @@ static int same_file(const char *path, const mz_zip_archive_file_stat *st, char 
     if (!f) return 0;
     mz_ulong crc = MZ_CRC32_INIT;
     size_t n;
-    while ((n = fread(buf, 1, buf_len, f)) > 0) crc = mz_crc32(crc, (const mz_uint8 *)buf, n);
+    while ((n = fread(buf, 1, buf_len, f)) > 0)
+        crc = mz_crc32(crc, (const mz_uint8 *)buf, n);
     int err = ferror(f);
     fclose(f);
     return !err && crc == st->m_crc32;
@@ -176,7 +178,7 @@ int wiiupdate_extract(const char *zip_path, const char *app_dir, const char *con
     char *path = malloc(PATH_LEN), *tmp = malloc(PATH_LEN);
     char *iobuf = malloc(64 * 1024);
     int result = -1, eligible = 0;
-    writer_t w = { NULL, 0, 0, progress, ctx };
+    writer_t w = {NULL, 0, 0, progress, ctx};
     if (!install || !path || !tmp || !iobuf) {
         snprintf(err, err_len, "out of memory");
         goto out;

@@ -11,8 +11,8 @@
 #include <ogc/lwp_watchdog.h>
 #include "wiiupdate_internal.h"
 
-#define MAX_BODY    (512 * 1024)
-#define STACK_SIZE  (128 * 1024)
+#define MAX_BODY       (512 * 1024)
+#define STACK_SIZE     (128 * 1024)
 #define DOWNLOAD_SHARE 80 /* percent of the progress bar spent downloading */
 
 static volatile wiiupdate_state state = WIIUPDATE_IDLE;
@@ -73,7 +73,7 @@ static void *check_thread(void *arg)
     (void)arg;
     wiiupdate_state result = WIIUPDATE_FAILED;
     char tag[sizeof latest];
-    membuf_t body = { malloc(MAX_BODY + 1), 0 };
+    membuf_t body = {malloc(MAX_BODY + 1), 0};
 
     if (body.data && net_up() == 0 && !cancelled) {
         char api[256];
@@ -131,7 +131,10 @@ static int file_sink(void *ctx, const unsigned char *data, size_t len)
     return 0;
 }
 
-static void on_length(void *ctx, long long len) { ((download_t *)ctx)->total = len; }
+static void on_length(void *ctx, long long len)
+{
+    ((download_t *)ctx)->total = len;
+}
 
 static void on_extract(void *ctx, unsigned long long done, unsigned long long total)
 {
@@ -194,13 +197,14 @@ static int install(void)
 
     int is_zip = strlen(asset) > 4 && !strcasecmp(asset + strlen(asset) - 4, ".zip");
     snprintf(tmp, 320, "%s/wiiupdate-download.wutmp", root);
-    download_t d = { fopen(tmp, "wb"), -1, 0 };
+    download_t d = {fopen(tmp, "wb"), -1, 0};
     if (!d.f) {
         free(tmp);
         return fail("cannot write to the SD card");
     }
     install_state = WIIUPDATE_INSTALL_DOWNLOADING;
-    int ok = net_up() == 0 && wiiupdate_http_get(asset, "application/octet-stream", file_sink, on_length, &d, &cancelled) == 0;
+    int ok = net_up() == 0 &&
+             wiiupdate_http_get(asset, "application/octet-stream", file_sink, on_length, &d, &cancelled) == 0;
     if (fclose(d.f) != 0) ok = 0;
     if (!ok) {
         fail(cancelled ? "cancelled" : "download failed");
@@ -216,7 +220,9 @@ static int install(void)
     }
 
     if (is_zip) {
-        if (wiiupdate_extract(tmp, install_dir, update_files, on_extract, NULL, install_error, sizeof install_error) < 0) goto out;
+        if (wiiupdate_extract(tmp, install_dir, update_files, on_extract, NULL, install_error, sizeof install_error) <
+            0)
+            goto out;
     } else {
         /* A bare .dol replaces the running executable. */
         char dol[320];
@@ -251,14 +257,25 @@ static void *install_thread(void *arg)
 void WIIUPDATE_SetAppPath(const char *argv0)
 {
     /* Only a real path is useful; some loaders pass nothing or a bare name. */
-    if (argv0 && strchr(argv0, '/')) snprintf(app_path, sizeof app_path, "%s", argv0);
-    else app_path[0] = 0;
+    if (argv0 && strchr(argv0, '/'))
+        snprintf(app_path, sizeof app_path, "%s", argv0);
+    else
+        app_path[0] = 0;
 }
 
-void WIIUPDATE_SetUpdateFiles(const char *const *files) { update_files = files; }
-void WIIUPDATE_SetAssetName(const char *word) { wiiupdate_asset_name = word; }
+void WIIUPDATE_SetUpdateFiles(const char *const *files)
+{
+    update_files = files;
+}
+void WIIUPDATE_SetAssetName(const char *word)
+{
+    wiiupdate_asset_name = word;
+}
 
-int WIIUPDATE_CanInstall(void) { return state == WIIUPDATE_AVAILABLE && asset[0]; }
+int WIIUPDATE_CanInstall(void)
+{
+    return state == WIIUPDATE_AVAILABLE && asset[0];
+}
 
 int WIIUPDATE_Install(void)
 {
@@ -277,14 +294,29 @@ int WIIUPDATE_Install(void)
     return 0;
 }
 
-wiiupdate_install_state WIIUPDATE_InstallState(void) { return install_state; }
-int WIIUPDATE_Progress(void) { return progress; }
-const char *WIIUPDATE_InstallError(void) { return install_error; }
-const char *WIIUPDATE_InstallDir(void) { return install_dir; }
+wiiupdate_install_state WIIUPDATE_InstallState(void)
+{
+    return install_state;
+}
+int WIIUPDATE_Progress(void)
+{
+    return progress;
+}
+const char *WIIUPDATE_InstallError(void)
+{
+    return install_error;
+}
+const char *WIIUPDATE_InstallDir(void)
+{
+    return install_dir;
+}
 
 /* ── Shared ──────────────────────────────────────────────────────────────── */
 
-wiiupdate_state WIIUPDATE_State(void) { return state; }
+wiiupdate_state WIIUPDATE_State(void)
+{
+    return state;
+}
 
 wiiupdate_state WIIUPDATE_Wait(int timeout_ms)
 {
@@ -299,8 +331,7 @@ wiiupdate_state WIIUPDATE_Wait(int timeout_ms)
 void WIIUPDATE_Cancel(void)
 {
     cancelled = 1;
-    if (install_state == WIIUPDATE_INSTALL_IDLE &&
-        (state == WIIUPDATE_CHECKING || state == WIIUPDATE_AVAILABLE))
+    if (install_state == WIIUPDATE_INSTALL_IDLE && (state == WIIUPDATE_CHECKING || state == WIIUPDATE_AVAILABLE))
         state = WIIUPDATE_CANCELLED;
 }
 
@@ -311,10 +342,22 @@ int WIIUPDATE_TakeNotice(void)
     return 1;
 }
 
-const char *WIIUPDATE_Latest(void) { return latest; }
-const char *WIIUPDATE_Current(void) { return current; }
-const char *WIIUPDATE_Url(void) { return url; }
-const char *WIIUPDATE_Message(void) { return message; }
+const char *WIIUPDATE_Latest(void)
+{
+    return latest;
+}
+const char *WIIUPDATE_Current(void)
+{
+    return current;
+}
+const char *WIIUPDATE_Url(void)
+{
+    return url;
+}
+const char *WIIUPDATE_Message(void)
+{
+    return message;
+}
 
 /* ── Plain downloads for the app ─────────────────────────────────────────── */
 
@@ -334,7 +377,7 @@ static int get_sink(void *ctx, const unsigned char *data, size_t len)
     if (g->f) {
         if (fwrite(data, 1, len, g->f) != len) return -1;
     } else {
-        if (g->len + len > g->max) return -1;   /* bigger than the caller allowed */
+        if (g->len + len > g->max) return -1; /* bigger than the caller allowed */
         memcpy(g->data + g->len, data, len);
     }
     g->len += len;
@@ -342,12 +385,15 @@ static int get_sink(void *ctx, const unsigned char *data, size_t len)
     return g->stop ? -1 : 0;
 }
 
-static void get_length(void *ctx, long long len) { ((get_t *)ctx)->total = len; }
+static void get_length(void *ctx, long long len)
+{
+    ((get_t *)ctx)->total = len;
+}
 
 int WIIUPDATE_Get(const char *src, const char *accept, const char *path, char **data, size_t *len, size_t max,
                   int (*prog)(void *, long long, long long), void *ctx)
 {
-    get_t g = { NULL, NULL, 0, max, -1, prog, ctx, 0 };
+    get_t g = {NULL, NULL, 0, max, -1, prog, ctx, 0};
     if (path) {
         if (!(g.f = fopen(path, "wb"))) return -1;
     } else {
