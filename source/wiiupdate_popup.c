@@ -1,12 +1,16 @@
 /* The update popup's logic, shared by GUI apps: they only draw it. */
 #include <stdio.h>
 #include <wiiuse/wpad.h>
-#include "wiiupdate.h"
+#include "wiiupdate_internal.h"
 
 static int open;
 
+int (*wiiupdate_crash_popup)(unsigned buttons_down, void *popup);
+
 int WIIUPDATE_Popup(u32 down, wiiupdate_popup *p)
 {
+    /* A crash report waiting to be sent is asked about first, then the update. */
+    if (wiiupdate_crash_popup && wiiupdate_crash_popup(down, p)) return WIIUPDATE_POPUP_OPEN;
     if (WIIUPDATE_TakeNotice()) open = 1;
     if (!open) return WIIUPDATE_POPUP_CLOSED;
 

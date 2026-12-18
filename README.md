@@ -198,6 +198,12 @@ pointer; on libogc2 it is installed by redirecting the call to
 `c_default_exceptionhandler`, and if that code does not look as expected
 `WIIUPDATE_CrashInit` returns -1 and nothing is changed.
 
+A GUI app that already draws `WIIUPDATE_Popup` needs nothing more than the
+`WIIUPDATE_CrashInit` call: once it has succeeded, the popup asks "send the crash
+report?" first (A sends it on a thread of its own, B discards it), then goes on
+to the update popup. Other apps ask in their own way, then call
+`WIIUPDATE_CrashSend` or `WIIUPDATE_CrashDiscard`.
+
 Reports have addresses only; to get function names, upload the app's ELF to the
 Sentry project. Sentry also sees the sender's IP address unless the project is
 set to not store it.

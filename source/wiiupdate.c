@@ -46,6 +46,11 @@ static int net_up(void)
     return -1;
 }
 
+int wiiupdate_net_up(void)
+{
+    return net_up();
+}
+
 static int start_thread(void *(*fn)(void *))
 {
     running = 1;

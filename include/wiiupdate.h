@@ -167,7 +167,11 @@ int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *bo
  * no reply; the record is kept and the next run tries again). The report
  * carries the app name, version, exception, registers and call-stack addresses;
  * Sentry also sees the sender's IP address unless the project is set to drop it.
- * CrashDiscard deletes a waiting record; CrashStop removes the hook. */
+ * CrashDiscard deletes a waiting record; CrashStop removes the hook. After a
+ * successful CrashInit, WIIUPDATE_Popup asks about a waiting record before it
+ * shows any update (A sends it, B discards it), sends on a thread of its own and
+ * brings the network up itself, so a GUI app that already draws the popup needs
+ * nothing more. CrashSend also brings the network up if it is not. */
 int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, const char *path);
 void WIIUPDATE_CrashStop(void);
 int WIIUPDATE_CrashPending(void);

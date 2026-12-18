@@ -84,4 +84,11 @@ int wiiupdate_crash_url(const char *dsn, char *out, size_t cap);
 /* Folder of the running app (from SetAppPath), "" when unknown. */
 const char *wiiupdate_app_dir(void);
 
+/* Brings the network up (DHCP) if it is not already; 0 when it is. */
+int wiiupdate_net_up(void);
+
+/* Set by WIIUPDATE_CrashInit: asks the popup logic to show the crash prompt first
+ * (returns 1 and fills *popup while it has something to show). */
+extern int (*wiiupdate_crash_popup)(unsigned buttons_down, void *popup);
+
 #endif

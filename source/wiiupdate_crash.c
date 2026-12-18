@@ -11,9 +11,11 @@
 #include <ogc/machine/processor.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <malloc.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <wiiuse/wpad.h>
 
 static wiiupdate_crash_record rec; /* static: the hook cannot allocate */
 static char crash_path[256], crash_dsn[256];
@@ -242,6 +244,98 @@ static void remove_hook(void)
 
 #endif
 
+/* The prompt for GUI apps that draw WIIUPDATE_Popup: "send the crash report?", the send on a
+ * thread of its own (the network and TLS take seconds), then what came of it. */
+#define SEND_STACK (128 * 1024)
+enum { CP_UNCHECKED, CP_ASK, CP_SENDING, CP_SENT, CP_FAILED, CP_REFUSED, CP_DONE };
+static int cp_state;
+static volatile int send_running, send_status;
+static lwp_t send_thread_id;
+static void *send_stack;
+static char cp_text[160];
+
+static void *send_thread(void *arg)
+{
+    (void)arg;
+    send_status = WIIUPDATE_CrashSend();
+    send_running = 0;
+    return NULL;
+}
+
+static int crash_popup(unsigned down, void *vp)
+{
+    wiiupdate_popup *p = vp;
+    int a = (down & WPAD_BUTTON_A) != 0, b = (down & WPAD_BUTTON_B) != 0;
+
+    if (cp_state == CP_UNCHECKED) cp_state = WIIUPDATE_CrashPending() ? CP_ASK : CP_DONE;
+    if (cp_state == CP_DONE) return 0;
+
+    if (cp_state == CP_ASK) {
+        if (a) {
+            send_stack = memalign(32, SEND_STACK);
+            send_running = 1;
+            if (send_stack && LWP_CreateThread(&send_thread_id, send_thread, NULL, send_stack, SEND_STACK, 40) >= 0) {
+                cp_state = CP_SENDING;
+            } else {
+                send_running = 0;
+                free(send_stack);
+                send_stack = NULL;
+                cp_state = CP_FAILED;
+            }
+        } else if (b) {
+            WIIUPDATE_CrashDiscard();
+            cp_state = CP_DONE;
+            return 0;
+        }
+    } else if (cp_state == CP_SENDING) {
+        if (!send_running) {
+            LWP_JoinThread(send_thread_id, NULL);
+            free(send_stack);
+            send_stack = NULL;
+            int st = send_status;
+            cp_state = (st >= 200 && st < 300) || st == 0
+                           ? CP_SENT
+                           : (st >= 400 && st < 500 && st != 429 ? CP_REFUSED : CP_FAILED);
+        }
+    } else if (a || b) {
+        cp_state = CP_DONE;
+        return 0;
+    }
+
+    p->progress = -1;
+    p->detail = "";
+    switch (cp_state) {
+    case CP_ASK:
+        p->title = "Crash report";
+        snprintf(cp_text, sizeof cp_text, "%s crashed last time. Send a report to help fix it?", rec.app);
+        snprintf(p->text, sizeof p->text, "%s", cp_text);
+        p->detail = "It has the error, the call stack and your IP address. No files or names.";
+        p->hint = "A: Send    B: Don't send";
+        break;
+    case CP_SENDING:
+        p->title = "Crash report";
+        snprintf(p->text, sizeof p->text, "Sending...");
+        p->hint = "";
+        break;
+    case CP_SENT:
+        p->title = "Crash report";
+        snprintf(p->text, sizeof p->text, "Sent. Thank you.");
+        p->hint = "Press A to continue";
+        break;
+    case CP_REFUSED:
+        p->title = "Crash report";
+        snprintf(p->text, sizeof p->text, "The report was refused, so it was dropped.");
+        p->hint = "Press A to continue";
+        break;
+    default:
+        p->title = "Crash report";
+        snprintf(p->text, sizeof p->text, "Could not send it. You will be asked again next start.");
+        p->hint = "Press A to continue";
+        break;
+    }
+    return 1;
+}
+
 int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, const char *path)
 {
     char url[320];
@@ -257,6 +351,8 @@ int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, c
     memset(&rec, 0, sizeof rec);
     snprintf(rec.app, sizeof rec.app, "%s", app);
     snprintf(rec.version, sizeof rec.version, "%s", version);
+    wiiupdate_crash_popup = crash_popup;
+    cp_state = CP_UNCHECKED;
     return install_hook();
 }
 
@@ -293,6 +389,7 @@ int WIIUPDATE_CrashSend(void)
 {
     static wiiupdate_crash_record saved;
     if (!load(&saved)) return 0;
+    wiiupdate_net_up(); /* a no-op when it is up; may take a few seconds when it is not */
 
     char url[320];
     if (wiiupdate_crash_url(crash_dsn, url, sizeof url) < 0) return -1;
