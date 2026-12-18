@@ -7,7 +7,9 @@ CC      := $(PREFIX)gcc
 AR      := $(PREFIX)ar
 NM      := $(PREFIX)nm
 OBJCOPY := $(PREFIX)objcopy
-LIBOGC  ?= $(DEVKITPRO)/libogc2/wii
+# An app that builds this from its own Makefile passes down the LIBOGC_INC its wii_rules set, so the library is
+# built against the libogc (2 or 3.x) the app links; on its own it uses libogc2.
+LIBOGC  ?= $(if $(LIBOGC_INC),$(patsubst %/include,%,$(LIBOGC_INC)),$(DEVKITPRO)/libogc2/wii)
 
 MBEDTLS := vendor/mbedtls
 MINIZ   := vendor/miniz

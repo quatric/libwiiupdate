@@ -1,5 +1,5 @@
-/* Crash reports: a hook on libogc2's crash handler that saves what its crash
- * screen shows, and a sender that posts it to Sentry on a later run.
+/* Crash reports: a hook on the crash handler of libogc2 or libogc 3.x that saves
+ * what its crash screen shows, and a sender that posts it to Sentry on a later run.
  *
  * Nothing is sent from the exception: the network stack needs the scheduler and
  * interrupts, which a crash has already lost (a connect from the handler never
@@ -15,15 +15,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* libogc2 sends every exception without a handler of its own to the assembly
- * default_exceptionhandler, which saves the context, calls the C function
- * below with it, then restores the context and returns from the exception. */
-extern void default_exceptionhandler(void);
-extern void c_default_exceptionhandler(frame_context *ctx);
-
 static wiiupdate_crash_record rec; /* static: the hook cannot allocate */
 static char crash_path[256], crash_dsn[256];
-static uint32_t *patch_at, patch_orig; /* the call to the C handler, and what it was */
 static volatile int busy;
 static volatile int written; /* lets a debugger see the write finished */
 
@@ -35,17 +28,142 @@ static int sane(uint32_t p)
 /* Taking the exception to ordinary code. Writing the file needs libfat, whose
  * SD access goes through IOS and the scheduler; inside the exception both are
  * dead (a write from there never finishes). The handler may return though, and
- * then the saved context is resumed, so the hook points that context at
- * wiiupdate_crash_trampoline: it switches to a fresh stack and calls
- * crash_recover, with interrupts as they were. From there the thread is a
- * normal one again: it starts the crash screen in a second thread (so the
- * screen shows even if the write stalls), then writes the file. */
+ * then the saved context is resumed, so the hook points that context at code that
+ * runs on a fresh stack, with interrupts as they were. From there the thread is a
+ * normal one again: it starts the crash screen in a second thread (so the screen
+ * shows even if the write stalls), then writes the file. */
 #define RECOVER_STACK (16 * 1024)
 #define PANIC_STACK   (32 * 1024)
 uint8_t wiiupdate_crash_stack[RECOVER_STACK] __attribute__((aligned(32)));
 static uint8_t panic_stack[PANIC_STACK] __attribute__((aligned(32)));
+
+/* Fills the record from the registers of the fault: its call stack is the faulting
+ * address, then the link register, then the saved return addresses up the back chain. */
+static void fill_record(unsigned exid, uint32_t pc, uint32_t lr, uint32_t msr, uint32_t cr, uint32_t ctr, uint32_t xer,
+                        const uint32_t *gpr)
+{
+    rec.exid = exid;
+    rec.pc = pc;
+    rec.lr = lr;
+    rec.msr = msr;
+    rec.cr = cr;
+    rec.ctr = ctr;
+    rec.xer = xer;
+    rec.dar = mfspr(19);
+    rec.dsisr = mfspr(18);
+    memcpy(rec.gpr, gpr, sizeof rec.gpr);
+
+    /* EABI: 0(sp) is the caller's frame and 4(caller's frame) holds the LR this
+     * function saved. A leaf has no frame yet, so LR is its first return address. */
+    rec.nframes = 0;
+    rec.frames[rec.nframes++] = pc;
+    if (sane(lr)) rec.frames[rec.nframes++] = lr;
+    uint32_t sp = gpr[1];
+    while (rec.nframes < WIIUPDATE_CRASH_FRAMES && sane(sp)) {
+        uint32_t fp = *(uint32_t *)sp;
+        if (!sane(fp) || fp <= sp) break;
+        uint32_t ret = ((uint32_t *)fp)[1];
+        if (sane(ret)) rec.frames[rec.nframes++] = ret;
+        sp = fp;
+    }
+
+    rec.magic = WIIUPDATE_CRASH_MAGIC;
+    rec.size = sizeof rec;
+    rec.check = wiiupdate_crash_check(&rec);
+}
+
+/* The recovered thread's job, common to both runtimes. */
+static void write_record(void)
+{
+    FILE *f = fopen(crash_path, "wb");
+    if (f) {
+        fwrite(&rec, sizeof rec, 1, f);
+        fclose(f);
+    }
+    written = 1;
+    for (;;)
+        usleep(100000);
+}
+
+#ifdef WIIUPDATE_LIBOGC3
+
+/* libogc 3.x (devkitPro's tuxedo runtime) keeps a panic function pointer, called
+ * with the exception number and the saved context; if it returns, that context
+ * is resumed. */
+#include <tuxedo/ppc/exception.h>
+
+static PPCExcptPanicFn prev_panic;
+static int hooked;
+static PPCContext saved_ctx; /* a full copy: the crash screen reads it later, from another thread */
+static unsigned saved_exid;
+
+static void *panic_thread(void *arg)
+{
+    (void)arg;
+    if (prev_panic) prev_panic(saved_exid, &saved_ctx);
+    for (;;)
+        usleep(100000);
+    return NULL;
+}
+
+static void recover(void)
+{
+    lwp_t th;
+    LWP_CreateThread(&th, panic_thread, NULL, panic_stack, PANIC_STACK, 64);
+    write_record();
+}
+
+static void crash_hook(unsigned exid, PPCContext *ctx)
+{
+    fill_record(exid, ctx->pc, ctx->lr, ctx->msr, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
+
+    /* Only a fault in an ordinary thread (interrupts were on) can be resumed into
+     * working code; a fault in an interrupt handler or with the scheduler locked
+     * cannot, so there the normal crash screen runs at once. A fault inside the
+     * recovery itself does the same. */
+    if (!(ctx->msr & 0x8000u) || busy) {
+        if (prev_panic) prev_panic(exid, ctx);
+        for (;;)
+            ;
+    }
+    busy = 1;
+
+    saved_exid = exid;
+    saved_ctx = *ctx;
+    ctx->pc = (uint32_t)recover;
+    ctx->gpr[1] = ((uint32_t)wiiupdate_crash_stack + RECOVER_STACK - 32) & ~15u;
+    *(uint32_t *)ctx->gpr[1] = 0; /* end of the back chain */
+    ctx->lr = 0;
+}
+
+static int install_hook(void)
+{
+    if (!hooked) {
+        prev_panic = PPCExcptCurPanicFn;
+        PPCExcptCurPanicFn = crash_hook;
+        hooked = 1;
+    }
+    return 0;
+}
+
+static void remove_hook(void)
+{
+    if (hooked && PPCExcptCurPanicFn == crash_hook) PPCExcptCurPanicFn = prev_panic;
+    hooked = 0;
+}
+
+#else /* libogc2 */
+
+/* libogc2 sends every exception without a handler of its own to the assembly
+ * default_exceptionhandler, which saves the context, calls the C function
+ * below with it, then restores the context and returns from the exception. */
+extern void default_exceptionhandler(void);
+extern void c_default_exceptionhandler(frame_context *ctx);
+
+static uint32_t *patch_at, patch_orig; /* the call to the C handler, and what it was */
 static frame_context saved_ctx;
 
+/* Switches to the recovery stack, then goes on as a normal function. */
 void wiiupdate_crash_trampoline(void);
 __asm__(".text\n"
         ".globl wiiupdate_crash_trampoline\n"
@@ -70,47 +188,12 @@ void wiiupdate_crash_recover(void)
 {
     lwp_t th;
     LWP_CreateThread(&th, panic_thread, NULL, panic_stack, PANIC_STACK, 64);
-
-    FILE *f = fopen(crash_path, "wb");
-    if (f) {
-        fwrite(&rec, sizeof rec, 1, f);
-        fclose(f);
-    }
-    written = 1;
-    for (;;)
-        usleep(100000);
+    write_record();
 }
 
 static void crash_hook(frame_context *ctx)
 {
-    rec.exid = ctx->nExcept;
-    rec.pc = ctx->srr0;
-    rec.lr = ctx->lr;
-    rec.msr = ctx->srr1;
-    rec.cr = ctx->cr;
-    rec.ctr = ctx->ctr;
-    rec.xer = ctx->xer;
-    rec.dar = mfspr(19);
-    rec.dsisr = mfspr(18);
-    memcpy(rec.gpr, ctx->gpr, sizeof rec.gpr);
-
-    /* EABI: 0(sp) is the caller's frame and 4(caller's frame) holds the LR this
-     * function saved. A leaf has no frame yet, so LR is its first return address. */
-    rec.nframes = 0;
-    rec.frames[rec.nframes++] = ctx->srr0;
-    if (sane(ctx->lr)) rec.frames[rec.nframes++] = ctx->lr;
-    uint32_t sp = ctx->gpr[1];
-    while (rec.nframes < WIIUPDATE_CRASH_FRAMES && sane(sp)) {
-        uint32_t fp = *(uint32_t *)sp;
-        if (!sane(fp) || fp <= sp) break;
-        uint32_t ret = ((uint32_t *)fp)[1];
-        if (sane(ret)) rec.frames[rec.nframes++] = ret;
-        sp = fp;
-    }
-
-    rec.magic = WIIUPDATE_CRASH_MAGIC;
-    rec.size = sizeof rec;
-    rec.check = wiiupdate_crash_check(&rec);
+    fill_record(ctx->nExcept, ctx->srr0, ctx->lr, ctx->srr1, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
 
     /* Only a fault in an ordinary thread (interrupts were on) can be resumed into
      * working code; a fault in an interrupt handler or with the scheduler locked
@@ -148,6 +231,17 @@ static int install_hook(void)
     return -1;
 }
 
+static void remove_hook(void)
+{
+    if (!patch_at) return;
+    *patch_at = patch_orig;
+    DCFlushRange(patch_at, 4);
+    ICInvalidateRange(patch_at, 4);
+    patch_at = NULL;
+}
+
+#endif
+
 int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, const char *path)
 {
     char url[320];
@@ -168,11 +262,7 @@ int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, c
 
 void WIIUPDATE_CrashStop(void)
 {
-    if (!patch_at) return;
-    *patch_at = patch_orig;
-    DCFlushRange(patch_at, 4);
-    ICInvalidateRange(patch_at, 4);
-    patch_at = NULL;
+    remove_hook();
 }
 
 /* Reads the saved record; 1 when there is a whole one. A damaged file is removed. */

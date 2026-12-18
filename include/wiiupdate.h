@@ -154,7 +154,7 @@ int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *bo
                        const char *user_agent, char **reply, size_t *reply_len, size_t max_reply, volatile int *cancel);
 
 /* Crash reports to Sentry, off until an app turns them on (so it can offer the
- * choice). CrashInit hooks libogc2's crash handler: when the app crashes it
+ * choice). CrashInit hooks the crash handler of libogc2 or libogc 3.x: when the app crashes it
  * saves a small record (registers and call stack, no files or names) to `path`
  * (NULL: crash.bin in the app's folder, so call WIIUPDATE_SetAppPath first)
  * and then lets the normal crash screen run. Nothing is sent from the crash

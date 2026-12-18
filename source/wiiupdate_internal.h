@@ -6,6 +6,15 @@
 #include <stdint.h>
 #include "wiiupdate.h"
 
+/* devkitPro's libogc 3.x (the tuxedo runtime) rather than libogc2: the two differ in a
+ * few calls and in the crash handler. The Makefile builds against whichever the
+ * app's wii_rules selects, so this is decided by the headers found. */
+#if defined(__has_include)
+#if __has_include(<tuxedo/ppc/exception.h>)
+#define WIIUPDATE_LIBOGC3 1
+#endif
+#endif
+
 /* Receives body bytes as they arrive; return <0 to abort the transfer. */
 typedef int (*wiiupdate_sink)(void *ctx, const unsigned char *data, size_t len);
 
