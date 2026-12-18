@@ -66,6 +66,37 @@ static wiiupdate_state install_console(u32 (*buttons_down)(void))
     return WIIUPDATE_AVAILABLE;
 }
 
+int WIIUPDATE_CrashConsole(u32 (*buttons_down)(void))
+{
+    if (!WIIUPDATE_CrashPending()) return 0;
+    if (!buttons_down) buttons_down = default_buttons;
+
+    printf("\n  This app crashed the last time it ran. Send a crash report to help fix it?\n"
+           "  It has the error, the call stack and your IP address. No files or names.\n\n"
+           "  A: Send    B: Don't send\n\n");
+    u32 pressed = 0;
+    u64 start = gettime();
+    while (elapsed_ms(start) < NOTICE_MS) {
+        VIDEO_WaitVSync();
+        if ((pressed = buttons_down() & (WPAD_BUTTON_A | WPAD_BUTTON_B))) break;
+    }
+    if (!(pressed & WPAD_BUTTON_A)) {
+        /* B throws the report away; no answer keeps it for the next start */
+        if (pressed & WPAD_BUTTON_B) WIIUPDATE_CrashDiscard();
+        return 0;
+    }
+    printf("  Sending... ");
+    fflush(stdout);
+    int st = WIIUPDATE_CrashSend();
+    if (st >= 200 && st < 300) {
+        printf("sent. Thank you.\n\n");
+        return 1;
+    }
+    printf(st >= 400 && st < 500 && st != 429 ? "refused, so it was dropped.\n\n"
+                                              : "could not send it; you will be asked again next start.\n\n");
+    return 0;
+}
+
 wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, const char *current_version,
                                        u32 (*buttons_down)(void))
 {

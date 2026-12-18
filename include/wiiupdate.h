@@ -193,6 +193,13 @@ int WIIUPDATE_CompareVersions(const char *a, const char *b);
 wiiupdate_state WIIUPDATE_CheckConsole(const char *owner, const char *repo, const char *current_version,
                                        u32 (*buttons_down)(void));
 
+/* Console counterpart of the crash prompt in WIIUPDATE_Popup, for text-mode apps: when a
+ * crash report is waiting (after WIIUPDATE_CrashInit) it asks "A: Send / B: Don't send"
+ * on the current console. B discards the report; no answer within 20 seconds keeps it for
+ * the next start. Returns 1 when it was sent. buttons_down as for WIIUPDATE_CheckConsole.
+ * Call it before WIIUPDATE_CheckConsole. */
+int WIIUPDATE_CrashConsole(u32 (*buttons_down)(void));
+
 /* A plain HTTPS GET for the app's own downloads (another project's latest release, say), following
  * redirects, with the library's certificates. Blocking: call it from the app's thread, and not while a
  * check or install runs (WIIUPDATE_Wait first). The network must be up. The body goes to the file `path`
