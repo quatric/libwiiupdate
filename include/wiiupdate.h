@@ -153,6 +153,27 @@ int WIIUPDATE_Popup(u32 buttons_down, wiiupdate_popup *popup);
 int WIIUPDATE_HttpPost(const char *url, const char *content_type, const void *body, size_t body_len,
                        const char *user_agent, char **reply, size_t *reply_len, size_t max_reply, volatile int *cancel);
 
+/* Crash reports to Sentry, off until an app turns them on (so it can offer the
+ * choice). CrashInit hooks libogc2's crash handler: when the app crashes it
+ * saves a small record (registers and call stack, no files or names) to `path`
+ * (NULL: crash.bin in the app's folder, so call WIIUPDATE_SetAppPath first)
+ * and then lets the normal crash screen run. Nothing is sent from the crash
+ * itself; that needs the network, which is not usable by then. On a later run,
+ * once the network is up, WIIUPDATE_CrashSend posts the saved record to the
+ * DSN ("https://KEY@HOST/PROJECT") and removes it. CrashInit returns 0, or -1
+ * for a bad DSN, no place to save, or a libogc2 whose handler it cannot hook.
+ * CrashPending tells whether a record from an earlier crash is waiting.
+ * CrashSend returns 0 when there was nothing to send, else the HTTP status (-1:
+ * no reply; the record is kept and the next run tries again). The report
+ * carries the app name, version, exception, registers and call-stack addresses;
+ * Sentry also sees the sender's IP address unless the project is set to drop it.
+ * CrashDiscard deletes a waiting record; CrashStop removes the hook. */
+int WIIUPDATE_CrashInit(const char *app, const char *version, const char *dsn, const char *path);
+void WIIUPDATE_CrashStop(void);
+int WIIUPDATE_CrashPending(void);
+int WIIUPDATE_CrashSend(void);
+void WIIUPDATE_CrashDiscard(void);
+
 /* Compare two version strings numerically ("v1.10" > "1.9.2"). Leading text
  * before the first digit is skipped. Returns <0, 0 or >0. */
 int WIIUPDATE_CompareVersions(const char *a, const char *b);

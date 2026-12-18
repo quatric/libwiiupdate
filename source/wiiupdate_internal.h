@@ -3,6 +3,7 @@
 #define WIIUPDATE_INTERNAL_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include "wiiupdate.h"
 
 /* Receives body bytes as they arrive; return <0 to abort the transfer. */
@@ -42,5 +43,36 @@ int wiiupdate_extract(const char *zip_path, const char *app_dir, const char *con
 
 /* The "apps/<Name>" folder name inside an HBC zip, or "" if none. */
 int wiiupdate_zip_app_name(const char *zip_path, char *out, size_t out_len);
+
+
+/* Crash reports. A record is what the crash hook saves: fixed size and only
+ * plain words, so it can be filled in and written from an exception. */
+#define WIIUPDATE_CRASH_MAGIC  0x57554331u /* "WUC1" */
+#define WIIUPDATE_CRASH_FRAMES 24
+typedef struct {
+    uint32_t magic, size;
+    uint32_t exid, pc, lr, msr, cr, ctr, xer, dar, dsisr; /* exid: libogc2's EX_* */
+    uint32_t gpr[32];
+    uint32_t nframes, frames[WIIUPDATE_CRASH_FRAMES];
+    char app[32], version[32];
+    uint32_t check; /* of every word before it; a torn write fails it */
+} wiiupdate_crash_record;
+
+uint32_t wiiupdate_crash_check(const wiiupdate_crash_record *r);
+int wiiupdate_crash_valid(const wiiupdate_crash_record *r);
+
+/* The envelope (id line, type line, event line) for a record, as Sentry takes
+ * it. No timestamp is set, so Sentry uses the arrival time (Wii clocks are
+ * often wrong). Returns its length, or -1 when it does not fit or the record
+ * is not valid. */
+int wiiupdate_crash_envelope(const wiiupdate_crash_record *r, char *out, size_t cap);
+
+/* "https://KEY@HOST/PROJECT" -> the envelope URL with the key in the query
+ * string (the POST helper has no headers). Returns 0, or -1 for a DSN that
+ * is not https or does not parse. */
+int wiiupdate_crash_url(const char *dsn, char *out, size_t cap);
+
+/* Folder of the running app (from SetAppPath), "" when unknown. */
+const char *wiiupdate_app_dir(void);
 
 #endif

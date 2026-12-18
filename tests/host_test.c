@@ -150,6 +150,48 @@ int main(int argc, char **argv)
     CHECK(stat("build/sd/apps/Flat/boot.dol", &st) == 0);
     CHECK(stat("build/sd/apps/Flat/MyApp", &st) != 0);
 
+    /* crash reports */
+    {
+        static wiiupdate_crash_record r;
+        char url[300], env[8192];
+        memset(&r, 0, sizeof r);
+        r.magic = WIIUPDATE_CRASH_MAGIC;
+        r.size = sizeof r;
+        r.exid = 2; /* libogc2's EX_DSI */
+        r.pc = 0x80004274;
+        r.lr = 0x8000428c;
+        r.dar = 0x70000000;
+        r.nframes = 3;
+        r.frames[0] = 0x80004274;
+        r.frames[1] = 0x8000428c;
+        r.frames[2] = 0x80003fd4;
+        strcpy(r.app, "My\"App");
+        strcpy(r.version, "1.2.0");
+        CHECK(!wiiupdate_crash_valid(&r)); /* checksum not set yet */
+        r.check = wiiupdate_crash_check(&r);
+        CHECK(wiiupdate_crash_valid(&r));
+        r.gpr[5] ^= 1;
+        CHECK(!wiiupdate_crash_valid(&r)); /* a torn write is caught */
+        r.gpr[5] ^= 1;
+        int n = wiiupdate_crash_envelope(&r, env, sizeof env);
+        CHECK(n > 0 && env[n - 1] == '\n');
+        CHECK(strstr(env, "\"type\":\"DSI exception\""));
+        CHECK(strstr(env, "\"release\":\"My\\\"App@1.2.0\""));
+        /* oldest call first */
+        CHECK(strstr(env, "0x80003fd4") && strstr(env, "0x80003fd4") < strstr(env, "0x8000428c"));
+        char again[8192];
+        CHECK(wiiupdate_crash_envelope(&r, again, sizeof again) == n && !memcmp(env, again, n)); /* same id */
+        CHECK(wiiupdate_crash_envelope(&r, again, 200) < 0);                                     /* does not fit */
+        CHECK(wiiupdate_crash_url("https://abc123@o1.ingest.us.sentry.io/42", url, sizeof url) == 0);
+        CHECK(!strcmp(url, "https://o1.ingest.us.sentry.io/api/42/envelope/"
+                           "?sentry_version=7&sentry_client=libwiiupdate/1&sentry_key=abc123"));
+        CHECK(wiiupdate_crash_url("http://abc@h/1", url, sizeof url) < 0);
+        CHECK(wiiupdate_crash_url("https://h/1", url, sizeof url) < 0);
+        CHECK(wiiupdate_crash_url("https://k@h", url, sizeof url) < 0);
+        CHECK(wiiupdate_crash_url("https://k@host/1", url, 20) < 0);
+    }
+
+
     if (argc > 1) {
         FILE *f = fopen(argv[1], "rb");
         static char buf[1 << 20];

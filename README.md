@@ -166,6 +166,39 @@ name contains that word (case-insensitive).
 * `WIIUPDATE_Sha256(data, len, out)`: to check such a download against a
   release's `SHA256SUMS`.
 
+### Crash reports (Sentry)
+
+Off until the app turns it on, so it can be an opt-in setting:
+
+```c
+WIIUPDATE_SetAppPath(argv[0]);
+WIIUPDATE_CrashInit("MyApp", APP_VERSION, "https://KEY@HOST/PROJECT", NULL);
+...
+/* later, with the network up (for example once the update check has finished) */
+if (WIIUPDATE_CrashPending()) WIIUPDATE_CrashSend();
+```
+
+`WIIUPDATE_CrashInit` hooks libogc2's crash handler. When the app crashes, the
+hook saves a small record (exception, registers, call-stack addresses, app name
+and version) to `crash.bin` in the app's folder (or the path you pass), then
+shows the normal crash screen. Nothing is sent from the crash itself: the
+network stack needs the scheduler and interrupts, and a connect from inside the
+handler never returns. The next run posts the saved record with the library's
+TLS and deletes it on success (a failed send keeps it for the next run).
+
+Writing the file needs libfat, which does not work inside the exception either,
+so the hook resumes the crashed thread in a small recovery function on a fresh
+stack (the exception handler may return), and starts the crash screen in a
+second thread, so the screen still shows if the write stalls. A fault in an
+interrupt handler, or inside the recovery itself, skips the file and goes
+straight to the crash screen. The hook is installed by redirecting the call to
+libogc2's `c_default_exceptionhandler`; if that code does not look as expected,
+`WIIUPDATE_CrashInit` returns -1 and nothing is changed.
+
+Reports have addresses only; to get function names, upload the app's ELF to the
+Sentry project. Sentry also sees the sender's IP address unless the project is
+set to not store it.
+
 ### Using it from an app
 
 Add it as a git submodule, build it before the app and link it:

@@ -263,6 +263,18 @@ void WIIUPDATE_SetAppPath(const char *argv0)
         app_path[0] = 0;
 }
 
+const char *wiiupdate_app_dir(void)
+{
+    static char dir[256];
+    snprintf(dir, sizeof dir, "%s", app_path);
+    char *slash = strrchr(dir, '/');
+    if (slash && slash > dir)
+        *slash = 0;
+    else
+        dir[0] = 0;
+    return dir;
+}
+
 void WIIUPDATE_SetUpdateFiles(const char *const *files)
 {
     update_files = files;
