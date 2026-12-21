@@ -53,8 +53,12 @@ int wiiupdate_net_up(void)
 
 static int start_thread(void *(*fn)(void *))
 {
+    /* The last thread has cleared `running` but may still be returning, on the stack the new one gets. */
+    if (thread != LWP_THREAD_NULL) LWP_JoinThread(thread, NULL);
+    thread = LWP_THREAD_NULL;
     running = 1;
     if (LWP_CreateThread(&thread, fn, NULL, stack, STACK_SIZE, 40) < 0) {
+        thread = LWP_THREAD_NULL;
         running = 0;
         return -1;
     }
@@ -145,10 +149,11 @@ static void on_length(void *ctx, long long len)
     ((download_t *)ctx)->total = len;
 }
 
-static void on_extract(void *ctx, unsigned long long done, unsigned long long total)
+static int on_extract(void *ctx, unsigned long long done, unsigned long long total)
 {
     (void)ctx;
     if (total) progress = DOWNLOAD_SHARE + (int)(done * (100 - DOWNLOAD_SHARE) / total);
+    return cancelled;
 }
 
 static int is_dir(const char *path)
@@ -230,8 +235,10 @@ static int install(void)
 
     if (is_zip) {
         if (wiiupdate_extract(tmp, install_dir, update_files, on_extract, NULL, install_error, sizeof install_error) <
-            0)
+            0) {
+            if (cancelled) fail("cancelled");
             goto out;
+        }
     } else {
         /* A bare .dol replaces the running executable. */
         char dol[320];

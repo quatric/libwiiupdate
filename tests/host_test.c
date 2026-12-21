@@ -16,6 +16,12 @@ static int failures;
         }                                                                                                              \
     } while (0)
 
+static int stop_at_last_file(void *ctx, unsigned long long done, unsigned long long total)
+{
+    (void)ctx;
+    return done == total;
+}
+
 int main(int argc, char **argv)
 {
     CHECK(WIIUPDATE_CompareVersions("v1.10", "1.9.2") > 0);
@@ -138,6 +144,20 @@ int main(int argc, char **argv)
     CHECK(wiiupdate_extract(zip, "build/sd/apps/Renamed", only, NULL, NULL, err, sizeof err) == 0);
     stat("build/sd/apps/Renamed/boot.dol", &after);
     CHECK(before.st_mtime == after.st_mtime); /* identical: not rewritten */
+
+    /* Cancelled while unpacking the last file: nothing is replaced and nothing is left behind. */
+    system("echo old > build/sd/apps/Renamed/boot.dol && rm build/sd/apps/Renamed/data/level2.bin");
+    CHECK(wiiupdate_extract(zip, "build/sd/apps/Renamed", only, stop_at_last_file, NULL, err, sizeof err) < 0);
+    f = fopen("build/sd/apps/Renamed/boot.dol", "rb");
+    memset(got, 0, sizeof got);
+    if (f) {
+        fread(got, 1, sizeof got - 1, f);
+        fclose(f);
+    }
+    CHECK(!strcmp(got, "old\n"));
+    CHECK(stat("build/sd/apps/Renamed/boot.dol.wutmp", &st) != 0);
+    CHECK(stat("build/sd/apps/Renamed/data/level2.bin", &st) != 0);
+    CHECK(stat("build/sd/apps/Renamed/data/level2.bin.wutmp", &st) != 0);
 
     /* The Homebrew Channel / wiiload layout: one folder with boot.dol in it. */
     mz_zip_writer_init_file(&zw, zip, 0);

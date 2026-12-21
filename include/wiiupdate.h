@@ -65,7 +65,9 @@ wiiupdate_state WIIUPDATE_State(void);
 wiiupdate_state WIIUPDATE_Wait(int timeout_ms);
 
 /* Stop caring about the result. The thread finishes in the background; its
- * result is discarded and the state becomes WIIUPDATE_CANCELLED. */
+ * result is discarded and the state becomes WIIUPDATE_CANCELLED. During an
+ * install this stops the download, or the unpacking before any file of the
+ * app is replaced. */
 void WIIUPDATE_Cancel(void);
 
 /* Returns 1 exactly once, the first time it is called after a newer release

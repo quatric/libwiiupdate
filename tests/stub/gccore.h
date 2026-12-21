@@ -17,3 +17,7 @@ static inline int LWP_CreateThread(lwp_t *t, void *(*fn)(void *), void *arg, voi
     (void)prio;
     return pthread_create(t, NULL, fn, arg) ? -1 : 0;
 }
+static inline int LWP_JoinThread(lwp_t t, void **value)
+{
+    return pthread_join(t, value) ? -1 : 0;
+}

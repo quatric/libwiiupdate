@@ -51,7 +51,7 @@ int WIIUPDATE_Popup(u32 down, wiiupdate_popup *p)
         snprintf(p->text, sizeof p->text, "%s %s",
                  WIIUPDATE_InstallState() == WIIUPDATE_INSTALL_DOWNLOADING ? "Downloading" : "Installing",
                  WIIUPDATE_Latest());
-        p->hint = WIIUPDATE_InstallState() == WIIUPDATE_INSTALL_DOWNLOADING ? "B: Cancel" : "";
+        p->hint = "B: Cancel";
         p->detail = "";
         p->progress = WIIUPDATE_Progress();
         break;

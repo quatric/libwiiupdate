@@ -47,7 +47,7 @@ int wiiupdate_release_asset(const char *json, const char *tag, char *out, size_t
  * other file is only written when it does not exist yet. Returns 0 on
  * success; err gets a short reason. */
 int wiiupdate_extract(const char *zip_path, const char *app_dir, const char *const *update_files,
-                      void (*progress)(void *, unsigned long long, unsigned long long), void *ctx, char *err,
+                      int (*progress)(void *, unsigned long long, unsigned long long), void *ctx, char *err,
                       size_t err_len);
 
 /* The "apps/<Name>" folder name inside an HBC zip, or "" if none. */
