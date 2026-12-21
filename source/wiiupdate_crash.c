@@ -117,8 +117,6 @@ static void recover(void)
 
 static void crash_hook(unsigned exid, PPCContext *ctx)
 {
-    fill_record(exid, ctx->pc, ctx->lr, ctx->msr, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
-
     /* Only a fault in an ordinary thread (interrupts were on) can be resumed into
      * working code; a fault in an interrupt handler or with the scheduler locked
      * cannot, so there the normal crash screen runs at once. A fault inside the
@@ -129,6 +127,7 @@ static void crash_hook(unsigned exid, PPCContext *ctx)
             ;
     }
     busy = 1;
+    fill_record(exid, ctx->pc, ctx->lr, ctx->msr, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
 
     saved_exid = exid;
     saved_ctx = *ctx;
@@ -195,14 +194,13 @@ void wiiupdate_crash_recover(void)
 
 static void crash_hook(frame_context *ctx)
 {
-    fill_record(ctx->nExcept, ctx->srr0, ctx->lr, ctx->srr1, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
-
     /* Only a fault in an ordinary thread (interrupts were on) can be resumed into
      * working code; a fault in an interrupt handler or with the scheduler locked
      * cannot, so there the normal crash screen runs at once. A fault inside the
      * recovery itself does the same. */
     if (!(ctx->srr1 & 0x8000u) || busy) c_default_exceptionhandler(ctx);
     busy = 1;
+    fill_record(ctx->nExcept, ctx->srr0, ctx->lr, ctx->srr1, ctx->cr, ctx->ctr, ctx->xer, ctx->gpr);
 
     saved_ctx = *ctx;
     ctx->srr0 = (uint32_t)wiiupdate_crash_trampoline;

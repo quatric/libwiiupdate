@@ -151,15 +151,22 @@ static int conn_open(conn_t *c, const char *host)
     mbedtls_ssl_init(&c->ssl);
     if (mbedtls_ssl_setup(&c->ssl, &c->tls->conf) || mbedtls_ssl_set_hostname(&c->ssl, host)) return -1;
 
+    static mutex_t dns_lock = LWP_MUTEX_NULL;
+    if (dns_lock == LWP_MUTEX_NULL) LWP_MutexInit(&dns_lock, false);
+    LWP_MutexLock(dns_lock);
     struct hostent *he = net_gethostbyname(host);
-    if (*c->cancel || !he || he->h_addrtype != AF_INET || !he->h_addr_list[0]) return -1;
-    c->fd = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-    if (c->fd < 0) return -1;
     struct sockaddr_in sa;
     memset(&sa, 0, sizeof sa);
-    sa.sin_family = AF_INET;
-    sa.sin_port = htons(443);
-    memcpy(&sa.sin_addr, he->h_addr_list[0], sizeof sa.sin_addr);
+    int dns_ok = !*c->cancel && he && he->h_addrtype == AF_INET && he->h_addr_list[0];
+    if (dns_ok) {
+        sa.sin_family = AF_INET;
+        sa.sin_port = htons(443);
+        memcpy(&sa.sin_addr, he->h_addr_list[0], sizeof sa.sin_addr);
+    }
+    LWP_MutexUnlock(dns_lock);
+    if (!dns_ok) return -1;
+    c->fd = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
+    if (c->fd < 0) return -1;
     if (net_connect(c->fd, (struct sockaddr *)&sa, sizeof sa) < 0) {
         net_close(c->fd);
         c->fd = -1;
@@ -300,7 +307,7 @@ int wiiupdate_http_get(const char *start_url, const char *accept, wiiupdate_sink
         long long length = -1;
         location[0] = 0;
         if (req >= URL_MAX || conn_write(c, line, req) < 0 || conn_line(c, line, URL_MAX) < 0 ||
-            strncmp(line, "HTTP/1.", 7) || (status = atoi(line + 9)) < 100) {
+            strncmp(line, "HTTP/1.", 7) || strlen(line) < 12 || (status = atoi(line + 9)) < 100) {
             conn_close(c);
             break;
         }
@@ -440,7 +447,8 @@ int wiiupdate_http_post(const char *url, const char *content_type, const void *b
     int st = 0, chunked = 0;
     long long length = -1;
     if (req >= URL_MAX || conn_write(c, line, req) < 0 || (body_len && conn_write(c, body, body_len) < 0) ||
-        conn_line(c, line, URL_MAX) < 0 || strncmp(line, "HTTP/1.", 7) || (st = atoi(line + 9)) < 100)
+        conn_line(c, line, URL_MAX) < 0 || strncmp(line, "HTTP/1.", 7) || strlen(line) < 12 ||
+        (st = atoi(line + 9)) < 100)
         goto out;
     for (;;) {
         int n = conn_line(c, line, URL_MAX);

@@ -32,10 +32,10 @@ static u8 stack[STACK_SIZE] ATTRIBUTE_ALIGN(32);
 extern bool fatInitDefault(void) __attribute__((weak));
 #endif
 
-static int net_up(void)
+static int net_up(int respect_cancel)
 {
     if (net_gethostip()) return 0;
-    for (int attempt = 0; attempt < 3 && !cancelled; attempt++) {
+    for (int attempt = 0; attempt < 3 && (!respect_cancel || !cancelled); attempt++) {
         char ip[16] = "", mask[16] = "", gw[16] = "";
 #ifdef WIIUPDATE_LIBOGC3
         if (if_config(ip, mask, gw, true, 20) >= 0) return 0;
@@ -48,7 +48,7 @@ static int net_up(void)
 
 int wiiupdate_net_up(void)
 {
-    return net_up();
+    return net_up(0);
 }
 
 static int start_thread(void *(*fn)(void *))
@@ -84,7 +84,7 @@ static void *check_thread(void *arg)
     char tag[sizeof latest];
     membuf_t body = {malloc(MAX_BODY + 1), 0};
 
-    if (body.data && net_up() == 0 && !cancelled) {
+    if (body.data && net_up(1) == 0 && !cancelled) {
         char api[256];
         snprintf(api, sizeof api, "https://api.github.com/repos/%s/%s/releases?per_page=10", owner, repo);
         if (wiiupdate_http_get(api, "application/vnd.github+json", mem_sink, NULL, &body, &cancelled) == 0) {
@@ -212,7 +212,7 @@ static int install(void)
         return fail("cannot write to the SD card");
     }
     install_state = WIIUPDATE_INSTALL_DOWNLOADING;
-    int ok = net_up() == 0 &&
+    int ok = net_up(1) == 0 &&
              wiiupdate_http_get(asset, "application/octet-stream", file_sink, on_length, &d, &cancelled) == 0;
     if (fclose(d.f) != 0) ok = 0;
     if (!ok) {
