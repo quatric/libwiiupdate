@@ -12,13 +12,23 @@
 #define TMP_SUFFIX ".wutmp"
 #define PATH_LEN   512
 
-/* Offset just past ".../apps/<Name>/" in an entry name, or 0 if the entry
- * has no such folder. name_len receives the length of <Name>. */
-static size_t apps_prefix(const char *entry, size_t *name_len)
+/* Finder's extras in zips made on a Mac: "__MACOSX/..." copies of every entry,
+ * "._name" files and .DS_Store. Never part of an app. */
+static int mac_junk(const char *entry)
 {
-    for (const char *p = entry; (p = strstr(p, "apps/")); p++) {
+    const char *base = strrchr(entry, '/');
+    base = base ? base + 1 : entry;
+    return !strncmp(entry, "__MACOSX/", 9) || !strncmp(base, "._", 2) || !strcmp(base, ".DS_Store");
+}
+
+/* Offset just past ".../<folder><Name>/" in an entry name, with folder "apps/"
+ * or "app/", or 0 if the entry has no such folder. name_len receives the
+ * length of <Name>. */
+static size_t apps_prefix(const char *entry, const char *folder, size_t *name_len)
+{
+    for (const char *p = entry; (p = strstr(p, folder)); p++) {
         if (p != entry && p[-1] != '/') continue;
-        const char *name = p + 5, *slash = strchr(name, '/');
+        const char *name = p + strlen(folder), *slash = strchr(name, '/');
         if (!slash || slash == name) continue;
         if (name_len) *name_len = (size_t)(slash - name);
         return (size_t)(slash + 1 - entry);
@@ -27,7 +37,8 @@ static size_t apps_prefix(const char *entry, size_t *name_len)
 }
 
 /* The prefix every installed entry must start with: ".../apps/<Name>/" from
- * the first entry that has one, or "" when the zip has no apps/ folder. */
+ * the first entry that has one, else ".../app/<Name>/" when that folder holds
+ * boot.dol, or "" when the zip has neither. */
 static void zip_prefix(mz_zip_archive *zip, char *prefix, size_t len)
 {
     prefix[0] = 0;
@@ -35,8 +46,20 @@ static void zip_prefix(mz_zip_archive *zip, char *prefix, size_t len)
     for (mz_uint i = 0; i < count; i++) {
         char name[PATH_LEN];
         mz_zip_reader_get_filename(zip, i, name, sizeof name);
-        size_t n = apps_prefix(name, NULL);
+        if (mac_junk(name)) continue;
+        size_t n = apps_prefix(name, "apps/", NULL);
         if (n && n < len) {
+            memcpy(prefix, name, n);
+            prefix[n] = 0;
+            return;
+        }
+    }
+    for (mz_uint i = 0; i < count; i++) {
+        char name[PATH_LEN];
+        mz_zip_reader_get_filename(zip, i, name, sizeof name);
+        if (mac_junk(name)) continue;
+        size_t n = apps_prefix(name, "app/", NULL);
+        if (n && n < len && !strcmp(name + n, "boot.dol")) {
             memcpy(prefix, name, n);
             prefix[n] = 0;
             return;
@@ -49,6 +72,7 @@ static void zip_prefix(mz_zip_archive *zip, char *prefix, size_t len)
     for (mz_uint i = 0; i < count; i++) {
         char name[PATH_LEN];
         mz_zip_reader_get_filename(zip, i, name, sizeof name);
+        if (mac_junk(name)) continue;
         const char *slash = strchr(name, '/');
         if (!slash || slash == name) return;
         size_t n = (size_t)(slash - name) + 1;
@@ -75,7 +99,8 @@ int wiiupdate_zip_app_name(const char *zip_path, char *out, size_t out_len)
     zip_prefix(&zip, prefix, sizeof prefix);
     mz_zip_reader_end(&zip);
     size_t name_len;
-    size_t n = apps_prefix(prefix, &name_len);
+    size_t n = apps_prefix(prefix, "apps/", &name_len);
+    if (!n) n = apps_prefix(prefix, "app/", &name_len);
     if (!n && prefix[0]) { /* "<Name>/" */
         name_len = strlen(prefix) - 1;
         if (name_len >= out_len) return -1;
@@ -191,7 +216,7 @@ int wiiupdate_extract(const char *zip_path, const char *app_dir, const char *con
     for (mz_uint i = 0; i < count; i++) {
         mz_zip_archive_file_stat st;
         if (!mz_zip_reader_file_stat(&zip, i, &st) || st.m_is_directory) continue;
-        if (strncmp(st.m_filename, prefix, prefix_len)) continue;
+        if (strncmp(st.m_filename, prefix, prefix_len) || mac_junk(st.m_filename)) continue;
         const char *rel = st.m_filename + prefix_len;
         if (!safe_relative(rel)) continue;
         eligible = 1;

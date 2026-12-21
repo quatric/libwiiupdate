@@ -150,6 +150,19 @@ int main(int argc, char **argv)
     CHECK(stat("build/sd/apps/Flat/boot.dol", &st) == 0);
     CHECK(stat("build/sd/apps/Flat/MyApp", &st) != 0);
 
+    /* "app/<Name>/" zipped with Finder: installed like apps/<Name>/, extras left out. */
+    mz_zip_writer_init_file(&zw, zip, 0);
+    mz_zip_writer_add_mem(&zw, "__MACOSX/app/MyApp/._boot.dol", "junk", 4, MZ_DEFAULT_COMPRESSION);
+    mz_zip_writer_add_mem(&zw, "app/MyApp/.DS_Store", "junk", 4, MZ_DEFAULT_COMPRESSION);
+    mz_zip_writer_add_mem(&zw, "app/MyApp/boot.dol", "dol v4", 6, MZ_DEFAULT_COMPRESSION);
+    mz_zip_writer_finalize_archive(&zw);
+    mz_zip_writer_end(&zw);
+    CHECK(wiiupdate_zip_app_name(zip, name, sizeof name) == 0 && !strcmp(name, "MyApp"));
+    CHECK(wiiupdate_extract(zip, "build/sd/apps/Mac", NULL, NULL, NULL, err, sizeof err) == 0);
+    CHECK(stat("build/sd/apps/Mac/boot.dol", &st) == 0);
+    CHECK(stat("build/sd/apps/Mac/.DS_Store", &st) != 0);
+    CHECK(stat("build/sd/apps/Mac/app", &st) != 0 && stat("build/sd/apps/Mac/__MACOSX", &st) != 0);
+
     /* crash reports */
     {
         static wiiupdate_crash_record r;
